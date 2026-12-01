@@ -1,1 +1,288 @@
 
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1,user-scalable=no">
+<title>LANKA CITY</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:white;font-family:Arial;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;background:#73b76d}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none}
+.box{background:#111d;padding:10px 14px;border-radius:12px;font-weight:bold}
+#controls{position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:15px}
+#pad{display:grid;grid-template-columns:55px 55px 55px;grid-template-rows:55px 55px 55px;gap:4px}
+.btn{border:0;border-radius:14px;background:#ffffff50;color:white;font-weight:bold;font-size:22px;touch-action:none}
+#up{grid-column:2}
+#left{grid-column:1;grid-row:2}
+#down{grid-column:2;grid-row:2}
+#right{grid-column:3;grid-row:2}
+#actions{display:flex;flex-direction:column;gap:10px}
+.action{background:#ffb300;color:#111;padding:15px;border-radius:14px;font-weight:bold;border:0}
+#start{position:absolute;inset:0;background:#101820;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#start h1{font-size:42px;color:#39e981}
+#start button{padding:18px 45px;font-size:22px;border:0;border-radius:15px;background:#21cc70;font-weight:bold}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="top">
+ <div class="box">🌴 LANKA CITY</div>
+ <div class="box" id="money">💰 Rs. 0</div>
+</div>
+
+<div id="controls">
+ <div id="pad">
+  <button class="btn" id="up">⬆️</button>
+  <button class="btn" id="left">⬅️</button>
+  <button class="btn" id="down">⬇️</button>
+  <button class="btn" id="right">➡️</button>
+ </div>
+ <div id="actions">
+  <button class="action" id="enter">🚗 ENTER</button>
+  <button class="action" id="mission">🎯 MISSION</button>
+ </div>
+</div>
+
+<div id="start">
+ <h1>🌴 LANKA CITY</h1>
+ <p>Open World – Mobile Game</p>
+ <p>🚗 Drive • 🏃 Walk • 🗺️ Explore</p>
+ <button onclick="startGame()">PLAY GAME</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let W=canvas.width=innerWidth;
+let H=canvas.height=innerHeight;
+
+window.onresize=()=>{
+ W=canvas.width=innerWidth;
+ H=canvas.height=innerHeight;
+};
+
+let player={x:0,y:0,angle:0,speed:3};
+let car={x:100,y:100,angle:0};
+let driving=false;
+let started=false;
+let money=0;
+let missionCount=0;
+let keys={};
+let camera={x:0,y:0};
+
+const buildings=[];
+const trees=[];
+const roads=[];
+
+// World layout
+for(let x=-1200;x<=1200;x+=300){
+ roads.push({x:x,y:-1200,w:100,h:2400});
+}
+for(let y=-1200;y<=1200;y+=300){
+ roads.push({x:-1200,y:y,w:2400,h:100});
+}
+
+// Buildings
+for(let x=-1100;x<1100;x+=300){
+ for(let y=-1100;y<1100;y+=300){
+  buildings.push({
+   x:x+120,y:y+120,
+   w:120+Math.random()*45,
+   h:100+Math.random()*60,
+   color:["#d7b58a","#d0d0d0","#e9c46a","#b6c99a","#c99b9b"][Math.floor(Math.random()*5)]
+  });
+ }
+}
+
+// Trees
+for(let i=0;i<180;i++){
+ trees.push({
+  x:Math.random()*2400-1200,
+  y:Math.random()*2400-1200,
+  size:15+Math.random()*14
+ });
+}
+
+function startGame(){
+ started=true;
+ document.getElementById("start").style.display="none";
+}
+
+function drawRoads(){
+ roads.forEach(r=>{
+  ctx.fillStyle="#42464a";
+  ctx.fillRect(r.x,r.y,r.w,r.h);
+  ctx.strokeStyle="#e6d77a";
+  ctx.lineWidth=3;
+  ctx.setLineDash([18,18]);
+  if(r.w>r.h){
+   ctx.beginPath();ctx.moveTo(r.x,r.y+r.h/2);
+   ctx.lineTo(r.x+r.w,r.y+r.h/2);ctx.stroke();
+  }else{
+   ctx.beginPath();ctx.moveTo(r.x+r.w/2,r.y);
+   ctx.lineTo(r.x+r.w/2,r.y+r.h);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+ });
+}
+
+function drawBuildings(){
+ buildings.forEach(b=>{
+  ctx.fillStyle="#0004";
+  ctx.fillRect(b.x+8,b.y+8,b.w,b.h);
+  ctx.fillStyle=b.color;
+  ctx.fillRect(b.x,b.y,b.w,b.h);
+  ctx.fillStyle="#56768b";
+  for(let xx=b.x+15;xx<b.x+b.w-10;xx+=30){
+   for(let yy=b.y+12;yy<b.y+b.h-10;yy+=27){
+    ctx.fillRect(xx,yy,12,13);
+   }
+  }
+ });
+}
+
+function drawTrees(){
+ trees.forEach(t=>{
+  ctx.fillStyle="#68452b";
+  ctx.fillRect(t.x-4,t.y,8,t.size);
+  ctx.fillStyle="#227638";
+  ctx.beginPath();ctx.arc(t.x,t.y,t.size,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#39994c";
+  ctx.beginPath();ctx.arc(t.x-5,t.y-5,t.size*.65,0,Math.PI*2);ctx.fill();
+ });
+}
+
+function drawPlayer(){
+ ctx.save();
+ ctx.translate(player.x,player.y);
+ ctx.rotate(player.angle);
+ ctx.fillStyle="#202020";
+ ctx.fillRect(-9,-12,18,25);
+ ctx.fillStyle="#ffcc88";
+ ctx.beginPath();ctx.arc(0,-13,8,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#fff";
+ ctx.fillRect(-6,-19,12,3);
+ ctx.restore();
+}
+
+function drawCar(){
+ ctx.save();
+ ctx.translate(car.x,car.y);
+ ctx.rotate(car.angle);
+ ctx.fillStyle="#e63946";
+ ctx.fillRect(-23,-42,46,84);
+ ctx.fillStyle="#222";
+ ctx.fillRect(-18,-28,36,20);
+ ctx.fillRect(-18,10,36,18);
+ ctx.fillStyle="#fff5b0";
+ ctx.fillRect(-19,-40,10,5);
+ ctx.fillRect(9,-40,10,5);
+ ctx.restore();
+}
+
+function update(){
+ if(!started)return;
+ let speed=driving?5:player.speed;
+
+ if(keys.up||keys.w){
+  if(driving){
+   car.x+=Math.sin(car.angle)*speed;
+   car.y-=Math.cos(car.angle)*speed;
+  }else{
+   player.x+=Math.sin(player.angle)*speed;
+   player.y-=Math.cos(player.angle)*speed;
+  }
+ }
+ if(keys.down||keys.s){
+  if(driving){
+   car.x-=Math.sin(car.angle)*speed*.6;
+   car.y+=Math.cos(car.angle)*speed*.6;
+  }else{
+   player.x-=Math.sin(player.angle)*speed*.6;
+   player.y+=Math.cos(player.angle)*speed*.6;
+  }
+ }
+ if(keys.left||keys.a){
+  if(driving)car.angle-=.045;
+  else player.angle-=.06;
+ }
+ if(keys.right||keys.d){
+  if(driving)car.angle+=.045;
+  else player.angle+=.06;
+ }
+
+ let target=driving?car:player;
+ camera.x=target.x-W/2;
+ camera.y=target.y-H/2;
+}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ ctx.save();
+ ctx.translate(-camera.x,-camera.y);
+ ctx.fillStyle="#79bd70";
+ ctx.fillRect(camera.x,camera.y,W,H);
+ drawTrees();
+ drawRoads();
+ drawBuildings();
+ drawCar();
+ if(!driving)drawPlayer();
+ ctx.restore();
+ update();
+ requestAnimationFrame(draw);
+}
+
+document.getElementById("enter").onclick=()=>{
+ let d=Math.hypot(player.x-car.x,player.y-car.y);
+ if(driving){
+  driving=false;
+  player.x=car.x+55;
+  player.y=car.y;
+ }else if(d<100){
+  driving=true;
+ }else{
+  alert("🚗 Car එක ළඟට යන්න!");
+ }
+};
+
+document.getElementById("mission").onclick=()=>{
+ missionCount++;
+ money+=500;
+ document.getElementById("money").innerText="💰 Rs. "+money;
+ alert("🎯 Mission Complete!\n💰 Rs. 500 ලැබුණා!");
+};
+
+document.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+});
+document.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
+function hold(id,key){
+ const el=document.getElementById(id);
+ el.addEventListener("touchstart",e=>{
+  e.preventDefault();keys[key]=true;
+ },{passive:false});
+ el.addEventListener("touchend",e=>{
+  e.preventDefault();keys[key]=false;
+ },{passive:false});
+ el.addEventListener("mousedown",()=>keys[key]=true);
+ el.addEventListener("mouseup",()=>keys[key]=false);
+ el.addEventListener("mouseleave",()=>keys[key]=false);
+}
+hold("up","up");
+hold("down","down");
+hold("left","left");
+hold("right","right");
+
+draw();
+</script>
+</body>
+</html>
+
